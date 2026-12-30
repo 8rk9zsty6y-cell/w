@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>梦幻海洋捏捏</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:100%;height:100%;overflow:hidden;touch-action:manipulation}
+body{background:linear-gradient(160deg,#101d49,#30356f 48%,#7663a9);font-family:sans-serif}
+canvas{display:block;width:100%;height:100%}
+.title{position:absolute;top:12%;width:100%;text-align:center;color:#fff;font-size:25px;letter-spacing:5px;text-shadow:0 0 18px #cbbaff;pointer-events:none}
+.sub{position:absolute;top:19%;width:100%;text-align:center;color:#d8d0ff;font-size:11px;letter-spacing:4px;pointer-events:none}
+.tip{position:absolute;bottom:15%;width:100%;text-align:center;color:#fff9;font-size:13px;letter-spacing:3px;animation:breath 2s infinite;pointer-events:none}
+@keyframes breath{50%{opacity:.4}}
+</style>
+</head>
+<body>
+<div class="title">梦幻海洋捏捏</div>
+<div class="sub">DREAMY OCEAN · SQUISH</div>
+<div class="tip">✦ 轻轻点击，释放星光 ✦</div>
+<!-- 可选本地音效：将 pop.mp3 放在同一目录 -->
+<script>
+// ===== 可调整参数 =====
+const BALL_SIZE=76;          // 捏捏球半径
+const PARTICLE_COUNT=120;    // 碎裂粒子数量
+const BUBBLE_COUNT=30;       // 背景气泡数量
+const COLORS=["#e9d8ff","#b8aaff","#91e5ff","#fff","#c4a5ff","#d9caff"];
+const canvas=document.getElementById("c");
+const ctx=canvas.getContext("2d");
+let W,H,DPR;
+function resize(){
+ W=innerWidth;H=innerHeight;
+ DPR=Math.min(devicePixelRatio||1,2);
+ canvas.width=W*DPR;canvas.height=H*DPR;
+ ctx.setTransform(DPR,0,0,DPR,0,0);
+}
+addEventListener("resize",resize);
+resize();
+const rand=(a,b)=>Math.random()*(b-a)+a;
+let bubbles=Array.from({length:BUBBLE_COUNT},()=>({
+ x:rand(0,W),y:rand(0,H),r:rand(2,8),v:rand(.2,.65),a:rand(.1,.3)
+}));
+let ball={x:W/2,y:H/2,sx:1,sy:1,alpha:1,state:"normal",t:0};
+let particles=[];
+function star(x,y,r,color,alpha=1){
+ ctx.save();
+ ctx.globalAlpha=alpha;
+ ctx.translate(x,y);
+ ctx.fillStyle=color;
+ ctx.shadowBlur=10;
+ ctx.shadowColor=color;
+ ctx.beginPath();
+ for(let i=0;i<8;i++){
+  let a=i*Math.PI/4;
+  let d=i%2===0?r:r*.25;
+  let px=Math.cos(a)*d,py=Math.sin(a)*d;
+  if(i===0)ctx.moveTo(px,py);
+  else ctx.lineTo(px,py);
+ }
+ ctx.closePath();ctx.fill();ctx.restore();
+}
+function drawBubbles(){
+ bubbles.forEach(b=>{
+  b.y-=b.v;
+  if(b.y<-15){b.y=H+15;b.x=rand(0,W)}
+  ctx.beginPath();
+  ctx.arc(b.x,b.y,b.r,0,Math.PI*2);
+  ctx.strokeStyle=`rgba(220,220,255,${b.a})`;
+  ctx.stroke();
+ });
+}
+function drawPearl(x,y,r){
+ let g=ctx.createRadialGradient(x-2,y-2,1,x,y,r);
+ g.addColorStop(0,"#fff");
+ g.addColorStop(1,"#c9b7ed");
+ ctx.beginPath();
+ ctx.arc(x,y,r,0,Math.PI*2);
+ ctx.fillStyle=g;ctx.fill();
+}
+function drawShell(x,y,s){
+ ctx.save();ctx.translate(x,y);
+ ctx.beginPath();
+ ctx.moveTo(0,s);
+ ctx.bezierCurveTo(-s*1.5,0,-s,-s,0,-s*.7);
+ ctx.bezierCurveTo(s,-s,s*1.5,0,0,s);
+ ctx.fillStyle="#f9eaff";
+ ctx.fill();
+ ctx.strokeStyle="#fff9";ctx.stroke();
+ for(let i=-1;i<=1;i++){
+  ctx.beginPath();ctx.moveTo(0,s);
+  ctx.lineTo(i*s*.6,-s*.6);
+  ctx.strokeStyle="#b9a4dd";ctx.stroke();
+ }
+ ctx.restore();
+}
+function drawBall(){
+ if(ball.state==="gone")return;
+ ctx.save();
+ ctx.translate(ball.x,ball.y);
+ ctx.scale(ball.sx,ball.sy);
+ ctx.globalAlpha=ball.alpha;
+ const r=BALL_SIZE;
+ ctx.shadowColor="#c3aaff";ctx.shadowBlur=35;
+ let g=ctx.createRadialGradient(-25,-35,5,0,0,r);
+ g.addColorStop(0,"#fff");
+ g.addColorStop(.22,"#dfd0ff");
+ g.addColorStop(.5,"#a4a5eb");
+ g.addColorStop(.8,"#777bc8");
+ g.addColorStop(1,"#c4a7ed");
+ ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);
+ ctx.fillStyle=g;ctx.fill();
+ ctx.shadowBlur=0;
+ ctx.strokeStyle="#fff9";ctx.lineWidth=2;ctx.stroke();
+ let shine=ctx.createRadialGradient(-30,-35,2,-25,-30,45);
+ shine.addColorStop(0,"#ffffffbb");
+ shine.addColorStop(1,"#ffffff00");
+ ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);
+ ctx.fillStyle=shine;ctx.fill();
+ drawShell(-22,8,13);
+ drawShell(25,-15,10);
+ drawPearl(15,27,5);
+ drawPearl(-35,-10,3);
+ star(-10,-30,5,"#fff");
+ star(32,12,4,"#fff");
+ star(-30,30,3,"#dceaff");
+ for(let i=0;i<14;i++){
+  let a=i*2.4,d=rand(20,45);
+  ctx.beginPath();
+  ctx.arc(Math.cos(a)*d,Math.sin(a)*d,1.3,0,Math.PI*2);
+  ctx.fillStyle="#ffffffaa";ctx.fill();
+ }
+ ctx.restore();
+}
+function burst(x,y){
+ for(let i=0;i<PARTICLE_COUNT;i++){
+  let a=rand(0,Math.PI*2),v=rand(2,8);
+  particles.push({
+   x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-2,
+   size:rand(2,6),color:COLORS[Math.floor(rand(0,COLORS.length))],
+   alpha:1,gravity:rand(.025,.09),rotation:rand(0,6),spin:rand(-.1,.1)
+  });
+ }
+}
+function updateParticles(){
+ particles.forEach(p=>{
+  p.x+=p.vx;p.y+=p.vy;p.vy+=p.gravity;p.vx*=.985;
+  p.alpha-=.009;p.rotation+=p.spin;
+  ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.rotation);
+  ctx.globalAlpha=Math.max(0,p.alpha);
+  ctx.fillStyle=p.color;ctx.shadowColor=p.color;ctx.shadowBlur=12;
+  ctx.beginPath();ctx.arc(0,0,p.size,0,Math.PI*2);ctx.fill();
+  ctx.restore();
+ });
+ particles=particles.filter(p=>p.alpha>0);
+}
+function playSound(){
+ const audio=document.getElementById("sound");
+ if(audio){
+  audio.currentTime=0;
+  audio.play().catch(()=>{});
+ }
+}
+function pop(){
+ if(ball.state!=="normal")return;
+ ball.state="squeeze";ball.t=0;
+ playSound();
+}
+function updateBall(){
+ if(ball.state==="normal"){
+  let t=Date.now()*.001;
+  ball.sx=1+Math.sin(t*2)*.015;
+  ball.sy=1+Math.cos(t*2)*.015;
+ }
+ else if(ball.state==="squeeze"){
+  ball.t++;ball.sx=1.2;ball.sy=.75;
+  if(ball.t>8){
+   burst(ball.x,ball.y);
+   ball.state="shatter";ball.t=0;
+  }
+ }
+ else if(ball.state==="shatter"){
+  ball.t++;ball.alpha-=.2;
+  ball.sx+=.1;ball.sy+=.1;
+  if(ball.t>5){
+   ball.state="gone";
+   setTimeout(()=>{
+    ball={x:W/2,y:H/2,sx:.3,sy:.3,alpha:0,state:"appear",t:0};
+   },350);
+  }
+ }
+ else if(ball.state==="appear"){
+  ball.t++;
+  ball.sx+=(1-ball.sx)*.15;
+  ball.sy+=(1-ball.sy)*.15;
+  ball.alpha+=(1-ball.alpha)*.15;
+  if(ball.t>20){
+   ball.state="normal";ball.sx=1;ball.sy=1;ball.alpha=1;
+  }
+ }
+}
+canvas.addEventListener("pointerdown",e=>{
+ let x=e.clientX,y=e.clientY;
+ let dx=x-ball.x,dy=y-ball.y;
+ if(ball.state==="normal"&&Math.hypot(dx,dy)<BALL_SIZE*1.2){
+  pop();
+ }
+});
+function animate(){
+ requestAnimationFrame(animate);
+ ctx.clearRect(0,0,W,H);
+ drawBubbles();
+ updateBall();
+ drawBall();
+ updateParticles();
+}
+animate();
+</script>
+</body>
+</html>
